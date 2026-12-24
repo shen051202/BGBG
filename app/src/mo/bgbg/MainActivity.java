@@ -1,4 +1,4 @@
-package mo.shunlu;
+package mo.bgbg;
 
 import android.animation.ArgbEvaluator;
 import android.animation.ValueAnimator;
@@ -461,7 +461,7 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
                 }else say("请分享不超过 12000 字的快递消息");
             }catch(RuntimeException ex){say("未读取到分享的文字");}
             setIntent(new Intent(this,MainActivity.class));
-        }else if("mo.shunlu.OPEN".equals(a)){close();demo=null;tab=0;render(true);}
+        }else if("mo.bgbg.OPEN".equals(a)){close();demo=null;tab=0;render(true);}
     }
     private List<Shipment> rows(){return demo==null?Book.load(this):demo;}
     private void save(List<Shipment> all){
@@ -1430,7 +1430,7 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
         fill(h,secSw);
         note(h,"开启后，应用内页面和菜鸟同步页将禁止系统截屏或录屏。");
         gap(h,12);rule(h);gap(h,6);
-        note(h,"包裹包裹  0.6.0-beta.2 测试版\n左右滑动切页，下拉刷新菜鸟物流。");
+        note(h,"包裹包裹  0.6.0-beta.3 测试版\n左右滑动切页，下拉刷新菜鸟物流。");
         LinearLayout extraRow=row();
         flex(extraRow,action("示例模式",0,this::changeDemo));
         gap(extraRow,8);

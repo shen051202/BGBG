@@ -1,11 +1,11 @@
 # 包裹包裹 · 源码目录
 
-这里存放「包裹包裹」（`mo.shunlu`，当前版本 `0.6.0-beta.2`）的原生 Android Java 源码、资源、页面脚本与单元测试。完整功能说明与构建方式请看根目录的 [README.md](../README.md)。
+这里存放「包裹包裹」（`mo.bgbg`，当前版本 `0.6.0-beta.3`）的原生 Android Java 源码、资源、页面脚本与单元测试。完整功能说明与构建方式请看根目录的 [README.md](../README.md)。
 
 ## 目录结构
 
 - `AndroidManifest.xml`：应用清单、权限声明与组件配置（minSdk 26 / targetSdk 36）。
-- `src/mo/shunlu/`：
+- `src/mo/bgbg/`：
   - `MainActivity.java`：三页联动首页、详情弹窗、设置、历史短信导入预览与主题切换。
   - `UI.java` / `Palette.java`：通用控件样式与四套浅色/深色主题配色。
   - `CainiaoActivity.java` / `WebSync.java` / `CainiaoJob.java` / `Cainiao.java`：菜鸟网页同步、分页加载、在途轨迹查询、定时任务与官方身份码模式。
@@ -19,4 +19,4 @@
 
 ## 构建说明
 
-在仓库根目录运行 `.\Shunlu\build.ps1` 即可完成测试与签名打包。请勿删除或外传 `.build/private/` 中的签名材料。
+在仓库根目录运行 `.\app\build.ps1` 即可完成测试与签名打包。请勿删除或外传 `.build/private/` 中的签名材料。

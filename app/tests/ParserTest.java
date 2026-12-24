@@ -1,4 +1,4 @@
-package mo.shunlu;
+package mo.bgbg;
 import java.util.*;
 public final class ParserTest {
   static int n=0;

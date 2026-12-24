@@ -1,4 +1,4 @@
-package mo.shunlu;
+package mo.bgbg;
 
 import android.app.*;
 import android.content.*;
@@ -130,7 +130,7 @@ abstract class UI extends Activity {
         if(value==null||value.isEmpty())return;
         android.content.ClipboardManager cm=(android.content.ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);
         if(cm!=null){
-            cm.setPrimaryClip(ClipData.newPlainText("shunlu",value));
+            cm.setPrimaryClip(ClipData.newPlainText("bgbg",value));
             say(toastMsg);
         }
     }

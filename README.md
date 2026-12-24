@@ -2,8 +2,8 @@
 
 轻量、无广告、零第三方依赖的原生 Android 快递清单。
 
-- 当前版本：`0.6.0-beta.2`
-- 包名：`mo.shunlu`
+- 当前版本：`0.6.0-beta.3`
+- 包名：`mo.bgbg`
 - 系统要求：Android 8.0（API 26）及以上
 - 安装包体积：约 100 KB（纯原生 Java + Android SDK，无 Gradle 与第三方运行时依赖）
 
@@ -37,21 +37,21 @@
 在仓库根目录执行：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Shunlu\build.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\app\build.ps1
 ```
 
 构建脚本会先运行 `ParserTest`、`CainiaoTest` 和 `TransitTest` 三个 Java 单元测试，再通过 `aapt2`、`javac`、`D8`、`zipalign`、`apksigner` 编译打包并校验 APK（输出至 `dist/`）。
 
 如构建工具不在默认 `.build/` 目录，可通过环境变量指定：
 
-- `SHUNLU_JDK`：JDK 目录
-- `SHUNLU_ANDROID_JAR`：`android.jar` 文件路径
-- `SHUNLU_TOOLS`：Build Tools 目录
+- `BGBG_JDK`：JDK 目录
+- `BGBG_ANDROID_JAR`：`android.jar` 文件路径
+- `BGBG_TOOLS`：Build Tools 目录
 
 离线网页脚本测试（需要 Node.js、Playwright 和 Edge）：
 
 ```powershell
-node .\Shunlu\tests\web-list.cjs
+node .\app\tests\web-list.cjs
 ```
 
 > 首次构建会自动在 `.build/private/` 下生成本机签名密钥。**请妥善保留该目录且不要提交到代码仓库**，否则后续重新生成的密钥将无法覆盖安装手机上的旧版本。
@@ -59,4 +59,4 @@ node .\Shunlu\tests\web-list.cjs
 ## 致谢与协议
 
 - 本项目源码采用 [MIT License](LICENSE)。
-- 取件码匹配规则部分改编自 [ExpressAssistant v0.7.3](https://github.com/Halo0sama/ExpressAssistant/tree/v0.7.3) 的 `GoodsPresentation.kt`，其 MIT 声明见 [Shunlu/LICENSE-ExpressAssistant.txt](Shunlu/LICENSE-ExpressAssistant.txt)。
+- 取件码匹配规则部分改编自 [ExpressAssistant v0.7.3](https://github.com/Halo0sama/ExpressAssistant/tree/v0.7.3) 的 `GoodsPresentation.kt`，其 MIT 声明见 [app/LICENSE-ExpressAssistant.txt](app/LICENSE-ExpressAssistant.txt)。

@@ -1,4 +1,4 @@
-package mo.shunlu;
+package mo.bgbg;
 
 import java.time.Instant;
 import java.time.LocalDate;

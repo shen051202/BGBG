@@ -1,4 +1,4 @@
-package mo.shunlu;
+package mo.bgbg;
 
 import android.content.Context;
 import android.content.pm.PackageManager;

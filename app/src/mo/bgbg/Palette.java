@@ -1,4 +1,4 @@
-package mo.shunlu;
+package mo.bgbg;
 
 final class Palette {
     static final String[] NAMES={"藤紫","青瓷","暖米","雾灰"};

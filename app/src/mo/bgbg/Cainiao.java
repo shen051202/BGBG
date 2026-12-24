@@ -1,4 +1,4 @@
-package mo.shunlu;
+package mo.bgbg;
 
 import java.net.URI;
 import java.time.LocalDateTime;

@@ -1,4 +1,4 @@
-package mo.shunlu;
+package mo.bgbg;
 
 import android.app.*;
 import android.appwidget.*;
@@ -66,7 +66,7 @@ public final class ParcelWidget extends AppWidgetProvider {
             canvas.drawRoundRect(half,half,w-half,h-half,radius,radius,paint);
         }
         views.setImageViewBitmap(R.id.backdrop,bg);
-        Intent i=new Intent(c,MainActivity.class).setAction("mo.shunlu.OPEN").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent i=new Intent(c,MainActivity.class).setAction("mo.bgbg.OPEN").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         views.setOnClickPendingIntent(R.id.surface,PendingIntent.getActivity(c,4,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
         manager.updateAppWidget(component,views);
     }
