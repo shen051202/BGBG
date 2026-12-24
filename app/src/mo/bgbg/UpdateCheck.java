@@ -10,6 +10,11 @@ final class UpdateCheck {
     static final String REPO="shen051202/BGBG";
     static final String API_URL="https://api.github.com/repos/"+REPO+"/releases?per_page=5";
     static final String RELEASES_URL="https://github.com/"+REPO+"/releases";
+    static String httpError(int code){
+        if(code==200)return null;
+        if(code==404)return "暂时无法获取版本信息，请稍后重试";
+        return "检查更新失败（HTTP "+code+"）";
+    }
     private static final Pattern VER=Pattern.compile(
         "^(\\d+)\\.(\\d+)(?:\\.(\\d+))?(?:-(alpha|beta|rc|[a-z]+)(?:\\.(\\d+))?)?$",
         Pattern.CASE_INSENSITIVE);

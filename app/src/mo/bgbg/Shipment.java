@@ -17,7 +17,8 @@ final class Shipment {
     String description="";
     List<String> events=new ArrayList<>();
     long checked;
-    void resetTracking(){events.clear();checked=0;description="";fromWeb=false;}
+    boolean traceFailed;
+    void resetTracking(){events.clear();checked=0;traceFailed=false;waybillTail="";description="";fromWeb=false;}
 
     String title() {
         if (!label.isEmpty()) return label;
@@ -84,38 +85,37 @@ final class Shipment {
         String ca=realCarrier(a.carrier),cb=realCarrier(b.carrier);
         return !ca.isEmpty()&&!cb.isEmpty()&&!ca.equals(cb);
     }
-    static boolean placesCompatible(String a,String b){
-        if(a.isEmpty()||b.isEmpty())return true;
-        if(a.equals(b)||a.contains(b)||b.contains(a))return true;
-        int prefix=0,limit=Math.min(a.length(),b.length());
-        while(prefix<limit&&a.charAt(prefix)==b.charAt(prefix))prefix++;
-        if(prefix>=4){
-            String common=a.substring(0,prefix);
-            if(!common.matches("(?:菜鸟驿站|兔喜生活|妈妈驿站|快递超市|丰巢快递柜|智能快递柜).*"))return true;
-        }
-        return false;
+    private String knownTail(){
+        return waybill.isEmpty()?waybillTail:waybill.substring(Math.max(0,waybill.length()-4));
+    }
+    private static boolean billConflict(Shipment a,Shipment b){
+        if(!a.waybill.isEmpty()&&!b.waybill.isEmpty())return !a.waybill.equalsIgnoreCase(b.waybill);
+        String x=a.knownTail(),y=b.knownTail();
+        return !x.isEmpty()&&!y.isEmpty()&&!x.equalsIgnoreCase(y);
+    }
+    private static boolean codeConflict(Shipment a,Shipment b){
+        return !a.code.isEmpty()&&!b.code.isEmpty()&&!a.code.equalsIgnoreCase(b.code);
     }
     static boolean sharesStationContext(Shipment billed,Shipment coded){
-        if(coded.place.isEmpty())return false;
-        StringBuilder sb=new StringBuilder();
-        if(!billed.place.isEmpty())sb.append(billed.place).append(' ');
-        if(!billed.description.isEmpty())sb.append(billed.description).append(' ');
-        for(String e:billed.events)sb.append(e).append(' ');
-        String ctx=sb.toString().trim();
-        if(ctx.isEmpty())return false;
-        if(ctx.contains(coded.place))return true;
-        String[] stations={"兔喜","丰巢","妈妈驿站","菜鸟驿站","近邻宝","速递易","小兵驿站","熊猫快收","快宝驿站"};
-        for(String token:stations)if(coded.place.contains(token)&&ctx.contains(token))return true;
-        return coded.place.length()>=4&&ctx.contains(coded.place.substring(0,4));
+        // Only a specific pickup location is evidence. Carrier/locker brand alone is not.
+        if(billed.status!=READY||coded.status!=READY||coded.place.isEmpty())return false;
+        String place=billed.place;
+        if(place.isEmpty())place=Parser.place(billed.description);
+        if(place.isEmpty()&&!billed.events.isEmpty())place=Parser.place(Trace.description(billed.events.get(0)));
+        return placeCore(normalizePlace(place)).length()>=2&&placeCore(normalizePlace(coded.place)).length()>=2
+            &&sameStation(place,coded.place);
     }
     static boolean canCombine(Shipment a,Shipment b){
         if(a==null||b==null||a==b||a.id.equals(b.id)||a.status==DONE||b.status==DONE)return false;
-        if(!a.waybill.isEmpty()&&!b.waybill.isEmpty()&&!a.waybill.equalsIgnoreCase(b.waybill))return false;
-        return true;
+        return !billConflict(a,b)&&!codeConflict(a,b);
     }
     static boolean isComplementary(Shipment a,Shipment b){
-        return canCombine(a,b)&&((!a.waybill.isEmpty()&&a.code.isEmpty()&&b.waybill.isEmpty()&&!b.code.isEmpty())
-            ||(!b.waybill.isEmpty()&&b.code.isEmpty()&&a.waybill.isEmpty()&&!a.code.isEmpty()));
+        if(!canCombine(a,b)||carriersConflict(a,b)||Math.abs(a.updated-b.updated)>7*DAY)return false;
+        Shipment billed=a.waybill.isEmpty()?b:a,coded=billed==a?b:a;
+        if(billed.waybill.isEmpty()||!billed.code.isEmpty()||!coded.waybill.isEmpty()||coded.code.isEmpty())return false;
+        if(locationConflict(a.place,b.place))return false;
+        return !coded.waybillTail.isEmpty()||
+            (Math.abs(a.updated-b.updated)<=DAY&&sharesStationContext(billed,coded));
     }
     static boolean combine(Shipment target,Shipment other){
         if(!canCombine(target,other))return false;
@@ -137,6 +137,7 @@ final class Shipment {
             if(target.events.isEmpty()){
                 target.events=new ArrayList<>(other.events);
                 target.checked=Math.max(target.checked,other.checked);
+                target.traceFailed=other.traceFailed;
             }else if(Parser.validBill(target.waybill)){
                 Trace.attach(target,target.waybill,other.events,Math.max(target.checked,other.checked));
             }
@@ -156,24 +157,16 @@ final class Shipment {
     static Shipment match(List<Shipment> all, Shipment incoming) {
         if(!incoming.waybill.isEmpty())
             for(Shipment s: all)if(s.waybill.equals(incoming.waybill))return s;
-        if(incoming.waybill.isEmpty()&&!incoming.waybillTail.isEmpty()){
+        // Never let an archived record swallow an active code based on a partial number.
+        // A replay of the same, older notification should still stay archived.
+        if(!incoming.knownTail().isEmpty()){
             Shipment found=null;
             for(Shipment s:all){
-                if(s.waybill.isEmpty()||!s.waybill.endsWith(incoming.waybillTail))continue;
-                if(Math.abs(s.updated-incoming.updated)>7*DAY||carriersConflict(s,incoming))continue;
-                if(!s.code.isEmpty()&&!incoming.code.isEmpty()&&!s.code.equalsIgnoreCase(incoming.code))continue;
-                if(found!=null){found=null;break;}
-                found=s;
-            }
-            if(found!=null)return found;
-        }
-        if(!incoming.waybill.isEmpty()){
-            Shipment found=null;
-            for(Shipment s:all){
-                if(!s.waybill.isEmpty()||s.waybillTail.isEmpty()||!incoming.waybill.endsWith(s.waybillTail))continue;
-                if(Math.abs(s.updated-incoming.updated)>7*DAY||carriersConflict(s,incoming))continue;
-                if(!s.code.isEmpty()&&!incoming.code.isEmpty()&&!s.code.equalsIgnoreCase(incoming.code))continue;
-                if(found!=null){found=null;break;}
+                if(s.waybill.isEmpty()==incoming.waybill.isEmpty()||s.knownTail().isEmpty())continue;
+                if((s.status==DONE)!=(incoming.status==DONE))continue;
+                if(billConflict(s,incoming)||codeConflict(s,incoming)||carriersConflict(s,incoming))continue;
+                if(Math.abs(s.updated-incoming.updated)>7*DAY||locationConflict(s.place,incoming.place))continue;
+                if(found!=null)return null;
                 found=s;
             }
             if(found!=null)return found;
@@ -183,7 +176,9 @@ final class Shipment {
             boolean ambiguous=false;
             for(Shipment s:all) {
                 if(!s.code.equalsIgnoreCase(incoming.code) || Math.abs(s.updated-incoming.updated)>2*DAY)continue;
-                if(!s.waybill.isEmpty()&&!incoming.waybill.isEmpty())continue;
+                if(billConflict(s,incoming))continue;
+                if((s.status==DONE)!=(incoming.status==DONE)
+                        &&!(s.status==DONE&&incoming.updated<=s.updated))continue;
                 if(!s.place.isEmpty()&&!incoming.place.isEmpty()&&!s.place.equals(incoming.place))continue;
                 if(carriersConflict(s,incoming))continue;
                 if(result!=null){ambiguous=true;break;}
@@ -191,22 +186,20 @@ final class Shipment {
             }
             if(!ambiguous&&result!=null)return result;
         }
-        boolean incomingCoded=incoming.waybill.isEmpty()&&!incoming.code.isEmpty()&&incoming.status==READY;
+        if(incoming.status!=READY)return null;
+        boolean incomingCoded=incoming.waybill.isEmpty()&&!incoming.code.isEmpty();
         boolean incomingBilled=!incoming.waybill.isEmpty()&&incoming.code.isEmpty();
         if(incomingCoded||incomingBilled){
             Shipment candidate=null;
             for(Shipment s:all){
-                if(s.status==DONE||Math.abs(s.updated-incoming.updated)>DAY||carriersConflict(s,incoming))continue;
+                if(s.status!=READY||Math.abs(s.updated-incoming.updated)>DAY||carriersConflict(s,incoming))continue;
                 boolean pair=incomingCoded
                     ?(!s.waybill.isEmpty()&&s.code.isEmpty())
                     :(s.waybill.isEmpty()&&!s.code.isEmpty()&&s.status==READY);
-                if(!pair)continue;
-                if(!placesCompatible(s.place,incoming.place))continue;
+                if(!pair||billConflict(s,incoming))continue;
                 Shipment billed=incomingBilled?incoming:s;
                 Shipment coded=incomingCoded?incoming:s;
-                String cs=realCarrier(s.carrier),ci=realCarrier(incoming.carrier);
-                boolean sameCarrier=!cs.isEmpty()&&cs.equals(ci);
-                if(!sameCarrier&&!sharesStationContext(billed,coded))continue;
+                if(!sharesStationContext(billed,coded))continue;
                 if(candidate!=null)return null;
                 candidate=s;
             }
@@ -323,6 +316,20 @@ final class Shipment {
         char da=firstDirection(a.substring(p)),db=firstDirection(b.substring(p));
         return da!=0&&db!=0&&da!=db;
     }
+    // Building and unit numbers identify different stops. Adjacent locker numbers in
+    // one building intentionally remain grouped.
+    private static final java.util.regex.Pattern BUILDING=java.util.regex.Pattern.compile(
+        "([0-9零〇一二三四五六七八九十百]+|[A-Za-z])(?:号)?(?:楼|栋|幢|座)");
+    private static final java.util.regex.Pattern UNIT=java.util.regex.Pattern.compile(
+        "([0-9零〇一二三四五六七八九十百]+|[A-Za-z])(?:号)?单元");
+    private static boolean differentNumber(String a,String b,java.util.regex.Pattern pattern){
+        java.util.regex.Matcher x=pattern.matcher(a),y=pattern.matcher(b);
+        return x.find()&&y.find()&&!x.group(1).equalsIgnoreCase(y.group(1));
+    }
+    private static boolean locationConflict(String a,String b){
+        if(a.isEmpty()||b.isEmpty()||a.equals(b))return false;
+        return differentNumber(a,b,BUILDING)||differentNumber(a,b,UNIT)||opposingGates(a,b);
+    }
     static boolean sameStation(String rawA,String rawB){
         String a=normalizePlace(rawA),b=normalizePlace(rawB);
         if(a.isEmpty()||"未注明取件点".equals(a))return b.isEmpty()||"未注明取件点".equals(b);
@@ -332,7 +339,7 @@ final class Shipment {
         if(!ba.isEmpty()&&!bb.isEmpty()&&!ba.equals(bb))return false;
         String ca=placeCore(a),cb=placeCore(b);
         if(ca.isEmpty()||cb.isEmpty())return false;
-        if(opposingGates(ca,cb))return false;
+        if(locationConflict(ca,cb))return false;
         if(ca.equals(cb))return true;
         if(Math.min(ca.length(),cb.length())>=3&&(ca.contains(cb)||cb.contains(ca)))return true;
         if(Math.min(a.length(),b.length())>=4&&(a.startsWith(b)||b.startsWith(a)))return true;
@@ -372,7 +379,10 @@ final class Shipment {
             if(s.place==null||s.place.isEmpty()){unnamed.add(s);continue;}
             List<Shipment> target=null;
             for(List<Shipment> b:buckets){
-                if(sameStation(b.get(0).place,s.place)){target=b;break;}
+                if(!sameStation(b.get(0).place,s.place))continue;
+                boolean conflict=false;
+                for(Shipment member:b)if(locationConflict(member.place,s.place)){conflict=true;break;}
+                if(!conflict){target=b;break;}
             }
             if(target!=null)target.add(s);
             else{

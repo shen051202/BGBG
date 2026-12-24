@@ -692,7 +692,7 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
             summaryView.setTextColor(waitInk);
             if(syncIcon!=null)syncIcon.setImageTintList(ColorStateList.valueOf(waitInk));
         }else if(last>0){
-            summaryView.setText(time(last)+" 已同步");
+            summaryView.setText("列表已同步 "+time(last));
             summaryView.setTextColor(muted);
             if(syncIcon!=null)syncIcon.setImageTintList(ColorStateList.valueOf(accent));
         }else{
@@ -729,14 +729,12 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
         if(groups.isEmpty())empty(pageBodies[0],0,noData);
         else{
             Shipment codeless=null;
-            boolean hasCoded=false;
-            for(List<Shipment> group:groups.values()){
-                for(Shipment s:group){
-                    if(codeless==null&&!s.waybill.isEmpty()&&s.code.isEmpty())codeless=s;
-                    if(s.waybill.isEmpty()&&!s.code.isEmpty())hasCoded=true;
-                }
+            for(Shipment s:readyList){
+                if(s.waybill.isEmpty()||!s.code.isEmpty())continue;
+                for(Shipment x:readyList)if(Shipment.isComplementary(s,x)){codeless=s;break;}
+                if(codeless!=null)break;
             }
-            if(codeless!=null&&hasCoded){
+            if(codeless!=null){
                 Shipment anchor=codeless;
                 LinearLayout hint=row();
                 hint.setBackground(bordered(wash,border,18));
@@ -864,7 +862,7 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
         lineText.setLineSpacing(dp(3),1);lineText.setMaxLines(3);
         lineText.setEllipsize(TextUtils.TruncateAt.END);fill(stationCol,lineText);
         String when=Trace.when(event);
-        String stamp=!when.isEmpty()?when:(s.checked>0?time(s.checked):"");
+        String stamp=!when.isEmpty()?when:(s.checked>0?"上次查询 "+time(s.checked):"");
         if(!stamp.isEmpty()){
             gap(stationCol,4);
             TextView whenView=single(stamp,12,muted,false);
@@ -873,6 +871,17 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
         }
         flex(strip,stationCol);
         fill(hit,strip);
+        if(s.traceFailed&&s.fromWeb&&demo==null&&prefs.getBoolean("webConsent",false)){
+            gap(hit,5);
+            LinearLayout retryRow=row();
+            String hint=s.checked>0?"轨迹未更新，上次查到 "+time(s.checked):"还没查到物流轨迹";
+            flex(retryRow,text(hint,12,waitInk,false));
+            retryRow.addView(action("重试",1,()->{
+                if(sync!=null){say("正在刷新，请稍候");return;}
+                beginSync(s,false);
+            }));
+            fill(hit,retryRow);
+        }
         fill(box,hit);
     }
     private void showDetail(Shipment s){
@@ -1096,6 +1105,7 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
             if(detailCancel!=null)detailCancel.setVisibility(View.GONE);
         }
         String stamp=s.checked==0?"":"上次获取 "+time(s.checked);
+        if(message.isEmpty()&&s.traceFailed)message="上次查询未能更新轨迹";
         report.setText(message.isEmpty()?stamp:message+(stamp.isEmpty()?"":"\n"+stamp));
         if(s.events.isEmpty()){
             if(!s.description.isEmpty())note(timeline,s.description);
@@ -1377,7 +1387,7 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
         curMeta.setFontFeatureSettings("tnum");curMeta.setLineSpacing(dp(3),1f);
         fill(currentCard,curMeta);
         fill(holder,currentCard);gap(holder,6);
-        note(holder,"选择下面对应的另一条记录合并，会保留双方的商品名、运单号、物流轨迹、取件码和取件点。");
+        note(holder,"请选择同一件快递的另一条记录。单号或取件码冲突的记录已隐藏。");
         gap(holder,6);
         for(Shipment c:candidates){
             boolean recommended=Shipment.isComplementary(anchor,c);
@@ -1385,7 +1395,9 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
             pad(item,14,12);
             Shipment keep=(!anchor.waybill.isEmpty()||c.waybill.isEmpty())?anchor:c;
             Shipment drop=keep==anchor?c:anchor;
-            tapBordered(item,panel,border,16,()->combineShipments(keep.id,drop.id));
+            tapBordered(item,panel,border,16,()->confirm("确认是同一件快递吗？",
+                keep.title()+"  ·  "+mergeSummary(keep)+"\n"+drop.title()+"  ·  "+mergeSummary(drop)
+                +"\n\n合并后只保留一条记录，无法自动拆分。","合并",()->combineShipments(keep.id,drop.id)));
             LinearLayout top=row();
             flex(top,single(c.title(),15,ink,true));
             if(recommended){

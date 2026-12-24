@@ -83,7 +83,8 @@ final class Cainiao {
         if(!Parser.validBill(num))return null;
         String state=field(status,96);
         if(state.matches(".*(?:已退回|本人签收|已领取|已取件|已取出|取件成功|已撤销|订单关闭).*"))return null;
-        boolean ready=state.matches(".*(?:待取件|待提货|待领取|待取货|待自提|凭码|请取件|请取货|已入柜|已入库|已存入|代签收|已代收|驿站代收|已到站|取件码|快递柜|自提柜|驿站签收).*");
+        String code=Parser.singlePickupCode(state);
+        boolean ready=!code.isEmpty()||Parser.pickupReady(state);
         if(!ready&&state.contains("已签收"))return null;
         Shipment s=new Shipment();
         s.fromWeb=true;s.description=Trace.summary(state);
@@ -92,9 +93,7 @@ final class Cainiao {
         if(ready) {
             s.status=Shipment.READY;
             s.stage="待取件";
-            for(Shipment part:Parser.parse(state,"菜鸟",true)){
-                if(!part.code.isEmpty()){s.code=part.code;break;}
-            }
+            s.code=code;
             s.place=Parser.place(state);
         }else{
             s.status=Shipment.MOVING;

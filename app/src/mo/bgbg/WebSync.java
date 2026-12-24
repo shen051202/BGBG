@@ -165,7 +165,10 @@ final class WebSync {
             }
             if(current!=null&&"trace".equals(state)&&Cainiao.detailMatches(web.getUrl(),current.waybill)){
                 List<String> rows=history(data,current.waybill);
-                if(Book.track(context,current.id,current.waybill,rows))success++;
+                if(!Book.track(context,current.id,current.waybill,rows)){
+                    fail("未获取到更新的轨迹，已保留原记录");return;
+                }
+                success++;
                 advance();handler.postDelayed(this::next,260);return;
             }
             if("empty".equals(state)){fail(current==null?"网页未显示待收件，已保留原记录":"暂无物流轨迹");return;}
@@ -177,6 +180,7 @@ final class WebSync {
     }
     private void fail(String message){
         if(stopped)return;
+        if(current!=null)Book.noteTraceFailure(context,current);
         if(current==null||single){finish(message,false);return;}
         advance();handler.postDelayed(this::next,250);
     }

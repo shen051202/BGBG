@@ -23,6 +23,7 @@ final class Book {
                 s.stage=o.optString("stage");s.custom=o.optBoolean("custom",false);
                 s.description=o.optString("description");s.fromWeb=o.optBoolean("fromWeb",false);
                 s.checked=o.optLong("checked",0);
+                s.traceFailed=o.optBoolean("traceFailed",false);
                 JSONArray history=o.optJSONArray("events");
                 if(history!=null)for(int n=0;n<Math.min(history.length(),Trace.LIMIT);n++){
                     String row=history.optString(n);
@@ -41,7 +42,8 @@ final class Book {
                 .put("carrier",s.carrier).put("code",s.code).put("state",s.status)
                 .put("previous",s.previous).put("source",s.source).put("updated",s.updated)
                 .put("stage",s.stage).put("custom",s.custom).put("fromWeb",s.fromWeb)
-                .put("description",s.description).put("checked",s.checked).put("events",new JSONArray(s.events)));
+                .put("description",s.description).put("checked",s.checked).put("traceFailed",s.traceFailed)
+                .put("events",new JSONArray(s.events)));
         }catch(JSONException e){throw new IllegalArgumentException(e);}
         prefs(c).edit().putString(KEY,array.toString()).apply();
         ParcelWidget.update(c);
@@ -63,6 +65,14 @@ final class Book {
             write(c,all);return true;
         }
         return false;
+    }
+    static void noteTraceFailure(Context c,Shipment target){
+        List<Shipment> all=load(c);
+        for(Shipment s:all)if(s.id.equals(target.id)&&s.waybill.equals(target.waybill)
+                &&s.fromWeb&&s.status!=Shipment.DONE&&!s.traceFailed&&s.checked<=target.checked){
+            s.traceFailed=true;
+            write(c,all);return;
+        }
     }
     static boolean combine(Context c,String keepId,String dropId){
         List<Shipment> all=load(c);

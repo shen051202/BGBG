@@ -1,6 +1,6 @@
 # 包裹包裹 · 源码目录
 
-这里存放「包裹包裹」（`mo.bgbg`，当前版本 `0.6.0-beta.4`）的原生 Android Java 源码、资源、页面脚本与单元测试。完整功能说明与构建方式请看根目录的 [README.md](../README.md)。
+这里存放「包裹包裹」的原生 Android Java 源码、资源、页面脚本与单元测试。包名为 `mo.bgbg`，当前版本为 `0.6.0-beta.5`。完整功能说明与构建方式请看根目录的 [README.md](../README.md)。
 
 ## 目录结构
 
@@ -15,7 +15,7 @@
   - `UpdateCheck.java` / `Updater.java`：GitHub Releases 版本对比与自动/手动检查更新。
 - `assets/`：菜鸟页面待收列表、已收列表、轨迹详情、滚动修复与分页脚本（仅在指定官方页面运行）。
 - `res/`：图标、主题、动画与小组件布局。
-- `tests/`：纯 Java 单元测试（`ParserTest.java`、`CainiaoTest.java`、`TransitTest.java`）与离线 Playwright 页面测试（`web-list.cjs`）。
+- `tests/` 存放五组纯 Java 测试与离线 Playwright 页面检查。取件码匹配、状态判断和短日期轨迹的回归用例在 `PickupReviewTest.java`。
 - `build.ps1`：无 Gradle 的本地编译、测试、打包与签名脚本。
 
 ## 构建说明

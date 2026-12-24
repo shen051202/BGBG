@@ -26,7 +26,14 @@ final class Parser {
     private static final Pattern AT=Pattern.compile("(?:已放入|已放至|已送至|已到达|已到|已入库|已存入|存放在|已存放至|已投递至|已投放至|代收点|前往|放在|存入|送达|至|到|在|由)[\\s:【\\[(]*([^,。;:!\\n【】\\[\\]]{0,25}?"+STATION+")(?:[】\\]\\s,。!;:)]|取|代|已|领|$)");
     private static final Pattern ANY_STATION=Pattern.compile(STATION);
     private static final Pattern OTP=Pattern.compile("验证码|校验码|动态码|动态口令|登录|密码|付款码|支付码|安全码|激活码|勿泄露|退款|优惠券|满减|立减|直播间|红包|领券|寄件码|取餐码|核销码");
-    private static final Pattern READY=Pattern.compile("待取件|待领取|待自提|已入柜|已入库|已到站|已放入|请.*取件|请.*领取|已存入|已送至.*(?:驿站|快递柜|代收点)|代签收|代收点已签收|驿站.*签收");
+    private static final Pattern DEPOSITED=Pattern.compile(
+        "已入柜|已入库|已到站|已放入|已存入|已代收|已代签收"
+        +"|(?:已放至|已送至|已投递至|已到达|已存放至|已送达|已到|已放在|已投放至).{0,36}"+STATION);
+    private static final Pattern READY=Pattern.compile(
+        "待取件(?!码|通知)|待提货|待取货|待领取|待自提|代签收|"+STATION+".{0,8}(?:代收|签收)"
+        +"|(?:请|可)您?(?:尽快|及时)?(?:前往.{1,25}|到.{1,25}|凭码|自行|直接|来|去)?(?:取件|取货|领取)(?!码|通知)");
+    private static final Pattern NOT_YET=Pattern.compile(
+        "等待|等候|待收到|尚未|暂未|还未|未入柜|未入库|未到站|未签收|请勿|稍后|即将|预计|计划|若需|如需|如果|是否|希望放入|将放入|将由|放入失败|入柜失败");
     private static final Pattern FINISHED=Pattern.compile("本人签收|已取出|已取件|已领取|已完成取件|取件成功|已出库.*本人|包裹已退回");
     private static final Pattern DELIVERY=Pattern.compile("正在派送|派送中|为您派件|正在配送|配送中|派件中|派送员正在");
     private static final Pattern SHIPPING=Pattern.compile("已发货|运输中|在途|已揽收|转运中心|发往|物流更新|快递已到达|物流信息|已寄出|正在运输");
@@ -57,6 +64,31 @@ final class Parser {
     static String tail(String t){
         Matcher m=TAIL.matcher(t);
         return m.find()?m.group(1):"";
+    }
+    // Shared by web cards, timeline events and message parsing. A possible future
+    // drop-off or a request to wait for a notification is not evidence of arrival.
+    static boolean pickupReady(String text){
+        for(String clause:text.split("[,，。;；!！\\n]")){
+            Matcher deposit=DEPOSITED.matcher(clause);
+            if(deposit.find()&&!NOT_YET.matcher(clause.substring(0,deposit.start())).find())return true;
+            if(!NOT_YET.matcher(clause).find()&&READY.matcher(clause).find())return true;
+        }
+        return false;
+    }
+    private static Set<String> pickupCodes(String text){
+        Set<String> codes=new LinkedHashSet<>();
+        Matcher p=PICK.matcher(text);
+        while(p.find()&&codes.size()<12){
+            String code=firstGroup(p);
+            if(validCode(code))codes.add(code);
+        }
+        return codes;
+    }
+    static String singlePickupCode(String text){
+        String t=clean(text);
+        if(OTP.matcher(t.replace("取件验证码","")).find()||FINISHED.matcher(t).find())return "";
+        Set<String> codes=pickupCodes(t);
+        return codes.size()==1?codes.iterator().next():"";
     }
     static String carrier(String t,String no) {
         for(String[] b:BRANDS) if(!b[0].equals("京东")&&t.contains(b[0]))return b[1];
@@ -105,22 +137,17 @@ final class Parser {
             if(validBill(value)){no=value;break;}
         }
         if(!automatic&&validBill(t)&&(!validCode(t)||t.matches("(?i)(SF|JD|JT|YT|ZTO|EMS)[0-9]{6,}")))no=t.toUpperCase(Locale.ROOT);
-        Set<String> codes=new LinkedHashSet<>();
-        Matcher p=PICK.matcher(t);
-        while(p.find()&&codes.size()<12){
-            String code=firstGroup(p);
-            if(validCode(code))codes.add(code);
-        }
+        Set<String> codes=pickupCodes(t);
         if(!automatic&&validCode(t)&&no.isEmpty())codes.add(t);
         String where=place(t);
-        boolean ready=!codes.isEmpty()||READY.matcher(t).find()||(!where.isEmpty()&&t.matches(".*(?:代收|存放|已送达|已到达|已到|已投递|已签收|请取).*"));
+        boolean ready=!codes.isEmpty()||pickupReady(t);
         boolean delivering=DELIVERY.matcher(t).find();
         if(codes.isEmpty()&&(no.isEmpty()||(automatic&&!ready&&!delivering&&!SHIPPING.matcher(t).find())))return found;
         if(!ready&&t.contains("已签收"))return found;
         if(codes.isEmpty())codes.add("");
         for(String code:codes) {
             Shipment s=new Shipment();
-            s.code=code;s.place=where;s.source=from;s.waybill=codes.size()==1?no:"";s.carrier=carrier(t,no);
+            s.code=code;s.place=ready?where:"";s.source=from;s.waybill=codes.size()==1?no:"";s.carrier=carrier(t,no);
             if(no.isEmpty()&&codes.size()==1)s.waybillTail=tail(t);
             s.status=ready?Shipment.READY:Shipment.MOVING;
             s.stage=ready?"待取件":delivering?"派送中":SHIPPING.matcher(t).find()?"运输中":"已录入单号";

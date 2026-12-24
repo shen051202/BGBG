@@ -39,7 +39,7 @@ final class Updater {
             PackageInfo info=c.getPackageManager().getPackageInfo(c.getPackageName(),0);
             if(info.versionName!=null&&!info.versionName.isEmpty())return info.versionName;
         }catch(PackageManager.NameNotFoundException|RuntimeException ignored){}
-        return "0.6.0-beta.4";
+        return "0.6.0-beta.5";
     }
 
     private static void clearPending(SharedPreferences.Editor ed){
@@ -95,15 +95,8 @@ final class Updater {
                 conn.setRequestProperty("User-Agent","BGBG/"+current);
                 conn.setConnectTimeout(6000);
                 conn.setReadTimeout(8000);
-                int code=conn.getResponseCode();
-                if(code==404){
-                    SharedPreferences.Editor ed=Book.prefs(app).edit();
-                    ed.putLong("lastUpdateCheck",System.currentTimeMillis());
-                    clearPending(ed);
-                    ed.apply();
-                }else if(code!=200){
-                    error="检查更新失败（HTTP "+code+"）";
-                }else{
+                error=UpdateCheck.httpError(conn.getResponseCode());
+                if(error==null){
                     String body=readUtf8(conn.getInputStream());
                     JSONArray list=new JSONArray(body);
                     Release best=null;

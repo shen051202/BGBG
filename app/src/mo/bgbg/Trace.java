@@ -5,8 +5,10 @@ import java.util.regex.*;
 
 final class Trace {
     static final int LIMIT=40;
+    // order() packs YYYY MM DD hh mm ss in decimal. Yearless labels occupy ten digits.
+    private static final long YEAR_UNIT=10_000_000_000L;
     private static final Pattern DATE=Pattern.compile(
-        "^(20\\d\\d)[年./-](\\d{1,2})[月./-](\\d{1,2})日?\\s+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$");
+        "^(?:(20\\d\\d)[年./-])?(\\d{1,2})[月./-](\\d{1,2})日?\\s+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$");
     static String clean(String value){
         String t=Cainiao.field(value,260).replaceAll("\\s+"," ")
             .replaceAll("(?i)https?://\\S+","")
@@ -34,14 +36,25 @@ final class Trace {
         for(int i=1;i<=6;i++)key=key*100+(m.group(i)==null?0:Integer.parseInt(m.group(i)));
         return key;
     }
-    // Keep the source order for time labels that omit a year or use relative dates.
+    // A missing year stays missing in storage. Compare nearby dates within the same
+    // shipment, including a Dec/Jan crossing. Unknown labels keep the source order.
+    private static int compareTime(String a,String b){
+        long x=order(a),y=order(b);
+        if(x==0||y==0)return 0;
+        if(x>=YEAR_UNIT&&y>=YEAR_UNIT)return Long.compare(x,y);
+        x%=YEAR_UNIT;y%=YEAR_UNIT;
+        long months=x/100_000_000L-y/100_000_000L;
+        if(Math.abs(months)==11)return months>0?-1:1;
+        if(Math.abs(months)>1)return 0;
+        return Long.compare(x,y);
+    }
     static List<String> normalized(List<String> source){
         List<String> result=new ArrayList<>();
         for(String event:source)if(event!=null&&!event.isEmpty()&&!result.contains(event)){
             result.add(event);if(result.size()>=LIMIT)break;
         }
         boolean sortable=true;
-        for(String event:result)if(order(event)==0){sortable=false;break;}
+        for(String event:result)if(order(event)<YEAR_UNIT){sortable=false;break;}
         if(sortable)result.sort((a,b)->Long.compare(order(b),order(a)));
         return result;
     }
@@ -50,26 +63,32 @@ final class Trace {
         List<String> list=normalized(entries);
         if(list.isEmpty())return false;
         if(!s.events.isEmpty()){
-            long old=order(s.events.get(0)),fresh=order(list.get(0));
-            if(old>0&&fresh>0&&fresh<old)return false;
+            if(compareTime(list.get(0),s.events.get(0))<0)return false;
             // "12-24 08:20" has no year. An already known older entry must not replace the latest one.
             if(!when(list.get(0)).isEmpty()&&s.events.indexOf(list.get(0))>0&&!list.contains(s.events.get(0)))return false;
             if(list.get(0).equals(s.events.get(0))&&s.events.containsAll(list)){
-                s.checked=now;return true;
+                s.checked=now;s.traceFailed=false;return true;
             }
-            if(fresh>0&&old>0){
-                for(String e:s.events)if(order(e)>0&&!list.contains(e)&&order(e)<fresh&&list.size()<LIMIT)list.add(e);
-                list=normalized(list);
+            // The detail page can return only a new head. Insert old nodes at
+            // their known positions, leaving the fresh head and linked order intact.
+            int pos=1;
+            for(String event:s.events){
+                int seen=list.indexOf(event);
+                if(seen>=0){pos=Math.max(pos,seen+1);continue;}
+                while(pos<list.size()&&!s.events.contains(list.get(pos))&&compareTime(event,list.get(pos))<=0)pos++;
+                list.add(pos++,event);
             }
+            if(list.size()>LIMIT)list=new ArrayList<>(list.subList(0,LIMIT));
         }
         if(!s.events.equals(list))s.updated=Math.max(s.updated,now);
-        s.events=list;s.checked=now;
+        s.events=list;s.checked=now;s.traceFailed=false;
         String desc=description(list.get(0));
         if(s.status==Shipment.MOVING){
-            if(desc.matches(".*(?:驿站代签收|已入柜|已放入.{0,20}快递柜|请.{0,24}(?:取件|取货)|已放至.{0,20}驿站|取件码[:：为]).*")){
+            String code=Parser.singlePickupCode(desc);
+            if(!code.isEmpty()||Parser.pickupReady(desc)){
                 s.status=Shipment.READY;s.stage="待取件";
                 if(s.place.isEmpty())s.place=Parser.place(desc);
-                for(Shipment part:Parser.parse(desc,"菜鸟",true))if(!part.code.isEmpty()&&s.code.isEmpty())s.code=part.code;
+                if(s.code.isEmpty())s.code=code;
             }else if(desc.matches(".*(?:派送中|派件中|正在派送|正在配送|正在为您派件|正在为您派送).*"))s.stage="派送中";
             else if(desc.matches(".*(?:已离开|已到达|已揽收|已发往).*")&&!"派送中".equals(s.stage))s.stage="运输中";
         }

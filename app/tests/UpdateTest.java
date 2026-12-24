@@ -4,6 +4,9 @@ public final class UpdateTest {
     static int count;
     static void ok(boolean result,String why){if(!result)throw new AssertionError(why);count++;}
     public static void main(String[] args){
+        ok(UpdateCheck.httpError(200)==null,"parse successful response");
+        ok(UpdateCheck.httpError(404)!=null,"missing release list is not proof of latest version");
+        ok(UpdateCheck.httpError(503)!=null,"temporary outage");
         ok("0.6.0-beta.4".equals(UpdateCheck.normalizeTag("v0.6.0-beta.4")),"strip lowercase v");
         ok("0.6.0".equals(UpdateCheck.normalizeTag(" V0.6.0 ")),"strip uppercase V and spaces");
         ok(UpdateCheck.isNewer("0.6.0-beta.4","v0.6.0-beta.5"),"newer beta");
