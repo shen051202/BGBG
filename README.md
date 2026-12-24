@@ -7,6 +7,11 @@
 - 系统要求：Android 8.0（API 26）及以上
 - 安装包体积：约 100 KB（纯原生 Java + Android SDK，无 Gradle 与第三方运行时依赖）
 
+## 下载安装
+
+- [前往 Releases 下载最新安装包](https://github.com/shen051202/BGBG/releases/latest)（下载 `BGBG-*.apk`，支持 Android 8.0 及以上）。
+- 安装后应用会通过 GitHub Releases 自动或手动检查新版本；首次从旧包名 `mo.shunlu` 切换时需先卸载旧版。
+
 ## 主要功能
 
 - **三页联动清单**：「待取 / 在途 / 已取」支持顶部分段条拖动与页面正文左右滑动切换。
