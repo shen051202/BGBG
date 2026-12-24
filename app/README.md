@@ -1,6 +1,6 @@
 # 包裹包裹 · 源码目录
 
-这里存放「包裹包裹」（`mo.bgbg`，当前版本 `0.6.0-beta.3`）的原生 Android Java 源码、资源、页面脚本与单元测试。完整功能说明与构建方式请看根目录的 [README.md](../README.md)。
+这里存放「包裹包裹」（`mo.bgbg`，当前版本 `0.6.0-beta.4`）的原生 Android Java 源码、资源、页面脚本与单元测试。完整功能说明与构建方式请看根目录的 [README.md](../README.md)。
 
 ## 目录结构
 
@@ -12,6 +12,7 @@
   - `Parser.java` / `Shipment.java` / `Trace.java` / `Book.java`：取件码与单号解析、跨来源去重合并、同取件点归类、已取时间分组搜索与本地存储。
   - `ParcelListener.java` / `SmsImport.java` / `ParcelWidget.java`：通知监听、历史短信扫描与桌面小组件。
   - `Pull.java` / `PullFrame.java`：首页下拉刷新手势。
+  - `UpdateCheck.java` / `Updater.java`：GitHub Releases 版本对比与自动/手动检查更新。
 - `assets/`：菜鸟页面待收列表、已收列表、轨迹详情、滚动修复与分页脚本（仅在指定官方页面运行）。
 - `res/`：图标、主题、动画与小组件布局。
 - `tests/`：纯 Java 单元测试（`ParserTest.java`、`CainiaoTest.java`、`TransitTest.java`）与离线 Playwright 页面测试（`web-list.cjs`）。

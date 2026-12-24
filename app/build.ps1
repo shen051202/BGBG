@@ -6,7 +6,7 @@ $bt = if ($env:BGBG_TOOLS) { $env:BGBG_TOOLS } else { "$cache\android-16" }
 $android = if ($env:BGBG_ANDROID_JAR) { $env:BGBG_ANDROID_JAR } else { "$cache\android-36\android.jar" }
 $dist = [System.IO.Path]::GetFullPath("$PSScriptRoot\..\dist")
 $out = "$cache\out-$([System.Guid]::NewGuid().ToString('N').Substring(0,8))"
-$apk = "$dist\BGBG-0.6.0-beta.3.apk"
+$apk = "$dist\BGBG-0.6.0-beta.4.apk"
 $env:JAVA_HOME = $jdk
 $env:PATH = "$jdk\bin;$env:PATH"
 $env:ANDROID_USER_HOME = "$cache\android-home"
@@ -16,10 +16,11 @@ function Invoke-CheckedTool {
     if ($LASTEXITCODE -ne 0) { throw "Failed: $app ($LASTEXITCODE)" }
 }
 New-Item -ItemType Directory -Path "$out\classes","$out\tests","$out\gen","$out\dex",$dist,"$cache\private" -Force | Out-Null
-Invoke-CheckedTool javac.exe --release 8 -encoding UTF-8 -d "$out\tests" src\mo\bgbg\Parser.java src\mo\bgbg\Shipment.java src\mo\bgbg\Cainiao.java src\mo\bgbg\Trace.java src\mo\bgbg\Pull.java tests\ParserTest.java tests\CainiaoTest.java tests\TransitTest.java
+Invoke-CheckedTool javac.exe --release 8 -encoding UTF-8 -d "$out\tests" src\mo\bgbg\Parser.java src\mo\bgbg\Shipment.java src\mo\bgbg\Cainiao.java src\mo\bgbg\Trace.java src\mo\bgbg\Pull.java src\mo\bgbg\UpdateCheck.java tests\ParserTest.java tests\CainiaoTest.java tests\TransitTest.java tests\UpdateTest.java
 Invoke-CheckedTool java.exe -cp "$out\tests" mo.bgbg.ParserTest
 Invoke-CheckedTool java.exe -cp "$out\tests" mo.bgbg.CainiaoTest
 Invoke-CheckedTool java.exe -cp "$out\tests" mo.bgbg.TransitTest
+Invoke-CheckedTool java.exe -cp "$out\tests" mo.bgbg.UpdateTest
 Invoke-CheckedTool "$bt\aapt2.exe" compile --dir res -o "$out\res.zip"
 Invoke-CheckedTool "$bt\aapt2.exe" link --manifest AndroidManifest.xml -I $android --java "$out\gen" -A assets -o "$out\base.apk" "$out\res.zip"
 $javaFiles = (Get-ChildItem -LiteralPath "$out\gen","src" -Filter *.java -Recurse).FullName

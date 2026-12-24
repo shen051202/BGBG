@@ -54,8 +54,10 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
     private List<Shipment> latestDone=new ArrayList<>();
     private boolean latestNoData;
     private ImageView syncIcon;
-    private LinearLayout demoBanner;
-    private View demoGap;
+    private LinearLayout demoBanner,updateBanner;
+    private TextView updateBannerText;
+    private View demoGap,updateGap;
+    private boolean checkingUpdate;
     private SegmentedTabs tabBar;
 
     private static final class MainRoot extends LinearLayout {
@@ -253,6 +255,17 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
         fill(topChrome,demoBanner);
         demoGap=new Space(this);
         topChrome.addView(demoGap,dp(8),dp(8));
+        updateBanner=row();updateBanner.setBackground(bordered(wash,border,16));pad(updateBanner,12,0);
+        updateBanner.setVisibility(View.GONE);
+        updateBannerText=single("",13,accent,true);
+        flex(updateBanner,updateBannerText);
+        updateBanner.addView(action("查看",0,()->{
+            Updater.Release r=Updater.cached(this);
+            if(r!=null)showUpdateSheet(r);else updateUpdateBanner();
+        }));
+        fill(topChrome,updateBanner);
+        updateGap=new Space(this);updateGap.setVisibility(View.GONE);
+        topChrome.addView(updateGap,dp(8),dp(8));
         tabBar=new SegmentedTabs(this,new String[]{"待取","在途","已取"},k->{
             tab=k;renderedTab=k;tabBar.setSelectedState(k);pager.animateTo(k);
         },p->pager.setLivePos(p));
@@ -440,6 +453,13 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
         super.onResume();applySecureFlag(getWindow());prefs.registerOnSharedPreferenceChangeListener(this);render(false);
         if(refreshAfterImport){
             refreshAfterImport=false;beginSync(null,true);
+        }
+        if(demo==null&&!checkingUpdate&&Updater.shouldAutoCheck(this)){
+            checkingUpdate=true;
+            Updater.check(this,false,(rel,err)->{
+                checkingUpdate=false;
+                if(!isDestroyed())updateUpdateBanner();
+            });
         }
     }
     @Override public void onStop(){stopSync();super.onStop();}
@@ -701,6 +721,7 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
         int demoVis=demo!=null?View.VISIBLE:View.GONE;
         demoBanner.setVisibility(demoVis);
         demoGap.setVisibility(demoVis);
+        updateUpdateBanner();
         if(identityFab!=null)identityFab.setVisibility(demo==null?View.VISIBLE:View.GONE);
         tabBar.setCounts(counts);
         boolean noData=all.isEmpty();
@@ -1429,8 +1450,15 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
         });
         fill(h,secSw);
         note(h,"开启后，应用内页面和菜鸟同步页将禁止系统截屏或录屏。");
+        gap(h,4);
+        Switch updSw=new Switch(this);updSw.setText("自动检查更新");updSw.setTextSize(15);updSw.setTextColor(ink);
+        styleToggle(updSw);updSw.setMinHeight(dp(48));
+        updSw.setChecked(prefs.getBoolean("autoUpdate",true));
+        updSw.setOnCheckedChangeListener((b,v)->prefs.edit().putBoolean("autoUpdate",v).apply());
+        fill(h,updSw);
+        fill(h,action("检查更新",1,this::manualCheckUpdate));
         gap(h,12);rule(h);gap(h,6);
-        note(h,"包裹包裹  0.6.0-beta.3 测试版\n左右滑动切页，下拉刷新菜鸟物流。");
+        note(h,"包裹包裹  "+Updater.currentVersion(this)+"\n左右滑动切页，下拉刷新菜鸟物流。");
         LinearLayout extraRow=row();
         flex(extraRow,action("示例模式",0,this::changeDemo));
         gap(extraRow,8);
@@ -1445,6 +1473,57 @@ public final class MainActivity extends UI implements SharedPreferences.OnShared
             stopSync();CainiaoJob.disable(this,"");
             prefs.edit().putLong("ignoreBefore",System.currentTimeMillis()).remove("webSync").apply();tab=0;close();save(new ArrayList<>());
         })));
+    }
+    private void updateUpdateBanner(){
+        if(updateBanner==null||updateGap==null||updateBannerText==null)return;
+        Updater.Release rel=demo==null?Updater.cached(this):null;
+        int vis=rel!=null?View.VISIBLE:View.GONE;
+        updateBanner.setVisibility(vis);
+        updateGap.setVisibility(vis);
+        if(rel!=null)updateBannerText.setText("发现新版本 "+rel.tag);
+    }
+    private void manualCheckUpdate(){
+        if(checkingUpdate){say("正在检查更新，请稍候");return;}
+        checkingUpdate=true;say("正在检查更新…");
+        Updater.check(this,true,(rel,err)->{
+            checkingUpdate=false;
+            if(isDestroyed())return;
+            updateUpdateBanner();
+            if(err!=null)say(err);
+            else if(rel==null)say("已是最新版本（"+Updater.currentVersion(this)+"）");
+            else showUpdateSheet(rel);
+        });
+    }
+    private void showUpdateSheet(Updater.Release rel){
+        LinearLayout h=sheet("发现新版本");
+        LinearLayout verCard=col();
+        verCard.setBackground(shape(surfaceAlt,14));
+        pad(verCard,14,12);
+        TextView ver=single("当前 "+Updater.currentVersion(this)+"  →  最新 "+rel.tag,15,ink,true);
+        ver.setFontFeatureSettings("tnum");
+        fill(verCard,ver);
+        fill(h,verCard);gap(h,10);
+        note(h,rel.notes.isEmpty()?"请前往 GitHub 查看本次更新说明。":rel.notes);
+        gap(h,10);
+        fill(h,action(!rel.apkUrl.isEmpty()?"下载安装包":"前往发布页",2,()->openBrowserUrl(!rel.apkUrl.isEmpty()?rel.apkUrl:rel.pageUrl)));
+        if(!rel.apkUrl.isEmpty()){
+            gap(h,8);
+            fill(h,action("查看 GitHub 发布页",1,()->openBrowserUrl(rel.pageUrl)));
+        }
+        gap(h,8);
+        fill(h,action("忽略此版本",0,()->{
+            Updater.ignore(this,rel.tag);
+            close();updateUpdateBanner();
+            say("已忽略 "+rel.tag);
+        }));
+    }
+    private void openBrowserUrl(String url){
+        if(!UpdateCheck.trustedUrl(url))return;
+        try{
+            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
+        }catch(ActivityNotFoundException|SecurityException ex){
+            say("未找到可用的浏览器");
+        }
     }
     private void toggle(LinearLayout holder,String title,String key,boolean def){
         Switch s=new Switch(this);s.setText(title);s.setTextSize(15);s.setTextColor(ink);
