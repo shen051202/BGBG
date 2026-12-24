@@ -1,0 +1,18 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/surface" android:layout_width="match_parent" android:layout_height="match_parent">
+  <ImageView android:id="@+id/backdrop" android:layout_width="match_parent" android:layout_height="match_parent"
+      android:scaleType="fitXY" android:src="@drawable/widget_bg" android:importantForAccessibility="no"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="10dp" android:paddingBottom="10dp">
+    <ImageView android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/parcel_mascot" android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+      android:orientation="vertical" android:paddingStart="10dp">
+        <TextView android:id="@+id/counts" android:layout_width="match_parent" android:layout_height="wrap_content"
+          android:textSize="15sp" android:textStyle="bold" android:singleLine="true" android:textColor="#231F2E" android:text="包裹包裹"/>
+        <TextView android:id="@+id/hint" android:layout_width="match_parent" android:layout_height="wrap_content"
+          android:layout_marginTop="2dp" android:textSize="12sp" android:singleLine="true" android:ellipsize="end"
+          android:textColor="#6F6880" android:text="还没有包裹"/>
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>

@@ -1,0 +1,62 @@
+# 包裹包裹 (BGBG)
+
+轻量、无广告、零第三方依赖的原生 Android 快递清单。
+
+- 当前版本：`0.6.0-beta.2`
+- 包名：`mo.shunlu`
+- 系统要求：Android 8.0（API 26）及以上
+- 安装包体积：约 100 KB（纯原生 Java + Android SDK，无 Gradle 与第三方运行时依赖）
+
+## 主要功能
+
+- **三页联动清单**：「待取 / 在途 / 已取」支持顶部分段条拖动与页面正文左右滑动切换。
+- **菜鸟网页版同步**：通过 `page.cainiao.com` 官方「我的快递」入口，导入待收列表、在途物流时间线和历史已收包裹（支持分页加载更多），支持首页下拉刷新和可选的定时后台同步。
+- **内置菜鸟身份码**：右下角悬浮胶囊与菜鸟驿站卡片右上角均提供一键入口，复用本机网页登录态，自动调高屏幕亮度、点击条码放大，并提供跳转原生菜鸟或淘宝 App 兜底。
+- **多来源导入**：支持导入近 30 / 90 天历史短信、监听通知栏快递消息（菜鸟、淘宝、京东、拼多多、短信）、系统文字分享以及手动添加。
+- **智能去重与归类**：按完整运单号、4 位尾号和站点上下文自动合并同一件快递，也支持在详情页一键手动合并；待取件按相同取件点自动分组，在途件按「派送中 → 运输中 → 待揽收」排序。
+- **已取归档与搜索**：按「最近 7 天 / 月份 / 年份+月份」分组展示，记录满 8 条自动显示搜索框，支持按商品名、取件点、取件码和运单号检索。
+- **外观与小组件**：内置藤紫、青瓷、暖米、雾灰四套浅色/深色主题，桌面小组件随主题联动并支持自定义透明度、字号和是否隐藏取件码；设置内提供可选「防止截屏」隐私开关。
+
+## 隐私与权限
+
+- 无自建服务端、无广告、无数据统计 SDK。
+- 本地数据存放在应用私有目录，`allowBackup="false"`。
+- 菜鸟同步与身份码仅在指定的 `page.cainiao.com` 页面与淘宝官方登录页内运行，应用本身不读取或导出密码、验证码及 Cookie。
+- 通知使用权与短信读取权限均为可选；导入时只在本地提取取件码、站点、运单号等字段，不保存通知或短信原文。
+
+## 源码构建与测试
+
+本项目不使用 Gradle，直接通过 PowerShell 与本地 JDK / Android SDK 构建。
+
+环境要求：
+
+- JDK 17
+- Android SDK Platform 36（`android.jar`）
+- Android Build Tools 36.0.0
+
+在仓库根目录执行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Shunlu\build.ps1
+```
+
+构建脚本会先运行 `ParserTest`、`CainiaoTest` 和 `TransitTest` 三个 Java 单元测试，再通过 `aapt2`、`javac`、`D8`、`zipalign`、`apksigner` 编译打包并校验 APK（输出至 `dist/`）。
+
+如构建工具不在默认 `.build/` 目录，可通过环境变量指定：
+
+- `SHUNLU_JDK`：JDK 目录
+- `SHUNLU_ANDROID_JAR`：`android.jar` 文件路径
+- `SHUNLU_TOOLS`：Build Tools 目录
+
+离线网页脚本测试（需要 Node.js、Playwright 和 Edge）：
+
+```powershell
+node .\Shunlu\tests\web-list.cjs
+```
+
+> 首次构建会自动在 `.build/private/` 下生成本机签名密钥。**请妥善保留该目录且不要提交到代码仓库**，否则后续重新生成的密钥将无法覆盖安装手机上的旧版本。
+
+## 致谢与协议
+
+- 本项目源码采用 [MIT License](LICENSE)。
+- 取件码匹配规则部分改编自 [ExpressAssistant v0.7.3](https://github.com/Halo0sama/ExpressAssistant/tree/v0.7.3) 的 `GoodsPresentation.kt`，其 MIT 声明见 [Shunlu/LICENSE-ExpressAssistant.txt](Shunlu/LICENSE-ExpressAssistant.txt)。

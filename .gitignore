@@ -1,0 +1,10 @@
+.build/
+dist/
+**/*.jks
+**/*.p12
+**/signing.password
+**/local.properties
+**/build/
+**/.gradle/
+**/.idea/
+docs/
